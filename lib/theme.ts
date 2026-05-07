@@ -1,50 +1,107 @@
-/**
- * 🎨 BRAND — central theme constants.
- *
- * Change ACCENT (and the matching tailwind.config.js color) to rebrand the
- * entire app in one edit. All components import from here instead of
- * hardcoding color strings.
- *
- * Steps to rebrand:
- *   1. Change ACCENT below to your hex color
- *   2. Change the `accent` key in tailwind.config.js to the same hex
- *   3. Optionally change BG for a different dark shade
- */
+// ─── Core Palette Tokens ──────────────────────────────────────────────────────
 
-// ── Primary brand color ───────────────────────────────────────────────────────
-// 🎨 Change this one value to rebrand the whole app
-export const ACCENT = '#0ea5a4'           // teal — swap to your primary brand color
+export const lightPalette = {
+  // Backgrounds
+  bg: '#f4ecd8',       // Parchment
+  surface: '#ebd8bd',  // Darker parchment
+  surface2: '#e2c59d', // Even darker parchment
+  surface3: 'rgba(42,35,29,0.06)',
 
-// Derived from ACCENT — adjust opacity as needed
-export const ACCENT_DIM = 'rgba(14,165,164,0.12)'
-export const ACCENT_BORDER = 'rgba(14,165,164,0.30)'
-export const ACCENT_GLOW = 'rgba(14,165,164,0.20)'
-// Text color on dark background using accent tone
-export const ACCENT_LIGHT = '#5eead4'
+  // Borders
+  border: '#2a231d',
+  borderActive: '#a93b3b',
+  accentBorder: 'rgba(201,150,42,0.4)',
 
-// ── Backgrounds ───────────────────────────────────────────────────────────────
-export const BG = '#0d0d0d'        // main app background
-export const SURFACE = '#1a1a1a'        // cards, inputs
-export const SURFACE2 = '#242424'        // elevated surface (sheet panels, etc.)
-export const SURFACE3 = '#2e2e2e'        // even more elevated
+  // Text — all ink-on-parchment (high contrast ✓)
+  textPrimary: '#2a231d',
+  textSecondary: '#5a4d41',
+  textTertiary: '#a93b3b',
 
-// ── Text ──────────────────────────────────────────────────────────────────────
-export const TEXT_PRIMARY = '#ffffff'
-export const TEXT_SECONDARY = 'rgba(255,255,255,0.55)'
-export const TEXT_TERTIARY = 'rgba(255,255,255,0.28)'
-export const TEXT_DISABLED = 'rgba(255,255,255,0.18)'
+  // Accent
+  accentLight: '#c9962a',
+  accentDim: 'rgba(201,150,42,0.12)',
 
-// ── Borders ───────────────────────────────────────────────────────────────────
-export const BORDER = 'rgba(255,255,255,0.09)'
-export const BORDER_ACTIVE = 'rgba(255,255,255,0.18)'
+  // Semantic
+  success: '#487a55',
+  error: '#a93b3b',
+  warning: '#c9962a',
 
-// ── Semantic ──────────────────────────────────────────────────────────────────
-export const ERROR = '#f87171'
-export const ERROR_DIM = 'rgba(248,113,113,0.10)'
-export const WARNING = '#fbbf24'
-export const SUCCESS = '#4ade80'
+  // Tab bar
+  tabActive: '#a93b3b',
+  tabInactive: '#5a4d41',
+}
 
-// ── Tab bar ───────────────────────────────────────────────────────────────────
-export const TAB_ACTIVE = ACCENT
-export const TAB_INACTIVE = 'rgba(255,255,255,0.40)'
-export const TAB_HEIGHT = 68
+export const darkPalette = {
+  // Backgrounds — night sky, but dialog boxes stay parchment
+  bg: '#1a120a',        // Deep ink night
+  surface: '#f4ecd8',   // Dialog boxes always parchment
+  surface2: '#ebd8bd',
+  surface3: 'rgba(244,236,216,0.08)',
+
+  // Borders — parchment elements still have ink borders
+  border: '#2a231d',
+  borderActive: '#a93b3b',
+  accentBorder: 'rgba(201,150,42,0.4)',
+
+  // Text — on dark bg, must be light!
+  textPrimary: '#f4ecd8',    // Cream on dark bg ✓
+  textSecondary: '#c9b99a',  // Warm lighter cream ✓
+  textTertiary: '#c9962a',   // Gold accent on dark ✓
+
+  // Accent
+  accentLight: '#c9962a',
+  accentDim: 'rgba(201,150,42,0.15)',
+
+  // Semantic
+  success: '#5aa86e',
+  error: '#c04c4c',
+  warning: '#c9962a',
+
+  // Tab bar
+  tabActive: '#c9962a',
+  tabInactive: '#6b5b45',
+}
+
+export const accentColors = {
+  gold: '#c9962a',
+  green: '#487a55',
+  red: '#a93b3b',
+}
+
+export const semanticColors = {
+  success: '#487a55',
+  error: '#a93b3b',
+  warning: '#c9962a',
+  info: '#3a5f7a',
+}
+
+// ─── Parchment tokens — for screens that use ink-on-parchment aesthetic ──────
+export const parchment = {
+  bg: '#f4ecd8',
+  bg2: '#ebd8bd',
+  ink: '#2a231d',
+  inkDim: '#5a4d41',
+  crimson: '#a93b3b',
+  forest: '#487a55',
+  gold: '#c9962a',
+  creamLight: '#fdf6ea',
+}
+
+// ─── Named constants for backward-compat (ToastContext etc.) ──────────────────
+export const TAB_HEIGHT = 64
+export const SURFACE2  = '#ebd8bd'
+export const BORDER    = '#2a231d'
+export const SUCCESS   = '#487a55'
+export const ERROR     = '#a93b3b'
+export const ACCENT    = '#c9962a'
+
+// ─── Helper ───────────────────────────────────────────────────────────────────
+export function withAlpha(hex: string, alpha: number): string {
+  const r = parseInt(hex.slice(1, 3), 16)
+  const g = parseInt(hex.slice(3, 5), 16)
+  const b = parseInt(hex.slice(5, 7), 16)
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`
+}
+
+// Shared type so ThemeContext can derive Palette from either palette object
+export type Palette = typeof lightPalette

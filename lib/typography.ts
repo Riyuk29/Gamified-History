@@ -1,42 +1,43 @@
-/**
- * Typography system.
- *
- * These names must match the font keys loaded in app/_layout.tsx.
- */
-export const Fonts = {
-  regular: 'Inter_400Regular',   // 400
-  medium: 'Inter_500Medium',     // 500
-  semibold: 'Inter_600SemiBold', // 600
-  bold: 'Inter_700Bold',         // 700
-  black: 'Inter_800ExtraBold',   // 800–900
-}
+import type { TextStyle } from 'react-native'
 
 /**
- * Map a fontWeight value to the matching font family name.
+ * Maps standard fontWeight values to explicit loaded font families.
+ *
+ * In Aeterna, we use Cormorant Garamond for body text,
+ * Cinzel for UI headers, and Cinzel Decorative for major titles.
+ *
+ * 300: Cormorant Garamond Light
+ * 400: Cormorant Garamond Regular
+ * 500: Cormorant Garamond Regular
+ * 600: Cormorant Garamond SemiBold
+ * 700: Cormorant Garamond Bold
+ * 800: Cinzel Black  ← fixed (was incorrectly mapping to 700Bold)
+ * 900: Cinzel Decorative Black ← fixed (was incorrectly mapping to 700Bold)
  */
-export function weightToFamily(weight?: string | number | null): string | undefined {
-  switch (String(weight ?? '400')) {
-    case '500': return Fonts.medium
-    case '600': return Fonts.semibold
+export function weightToFamily(
+  weight: TextStyle['fontWeight'],
+  italic = false,
+): string {
+  switch (weight) {
+    case '100':
+    case '200':
+    case '300':
+      return italic ? 'CormorantGaramond_300Light_Italic' : 'CormorantGaramond_300Light'
+    case 'normal':
+    case '400':
+    case '500':
+      return italic ? 'CormorantGaramond_400Regular_Italic' : 'CormorantGaramond_400Regular'
+    case '600':
+      return italic ? 'CormorantGaramond_600SemiBold_Italic' : 'CormorantGaramond_600SemiBold'
+    case 'bold':
     case '700':
-    case 'bold': return Fonts.bold
+      return italic ? 'CormorantGaramond_700Bold_Italic' : 'CormorantGaramond_700Bold'
     case '800':
-    case '900': return Fonts.black
-    default: return Fonts.regular
+      // Cinzel has no italic variant — fall back to upright
+      return 'Cinzel_900Black'
+    case '900':
+      return 'CinzelDecorative_900Black'
+    default:
+      return italic ? 'CormorantGaramond_400Regular_Italic' : 'CormorantGaramond_400Regular'
   }
 }
-
-/**
- * Type scale — consistent size/lineHeight pairs.
- * Use these instead of hardcoding px values.
- */
-export const TypeScale = {
-  xs: { fontSize: 11, lineHeight: 16 },  // tiny label / badge
-  sm: { fontSize: 13, lineHeight: 18 },  // caption / hint
-  base: { fontSize: 15, lineHeight: 22 },  // body text
-  lg: { fontSize: 17, lineHeight: 24 },  // section title / button
-  xl: { fontSize: 20, lineHeight: 28 },  // card heading
-  '2xl': { fontSize: 24, lineHeight: 32 },  // page heading
-  '3xl': { fontSize: 30, lineHeight: 38 },  // hero heading
-  '4xl': { fontSize: 36, lineHeight: 44 },  // display
-} as const

@@ -9,12 +9,8 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { BlurView } from 'expo-blur'
-import {
-  TAB_ACTIVE,
-  TAB_INACTIVE,
-  TAB_HEIGHT,
-  BG,
-} from '@/lib/theme'
+import { TAB_HEIGHT } from '@/lib/theme'
+import { useTheme } from '@/contexts/ThemeContext'
 import { Text } from '@/components/ui/Text'
 
 // ─── Tab icon definitions ─────────────────────────────────────────────────────
@@ -41,18 +37,30 @@ function TabItem({
   onPress: () => void
   icon?: React.ReactNode
 }) {
+  const { palette } = useTheme()
   const indicatorW = useSharedValue(isActive ? INDICATOR_W : 0)
   const pressOpacity = useSharedValue(1)
+  const lift = useSharedValue(isActive ? 1 : 0)
 
   useEffect(() => {
     indicatorW.value = withTiming(isActive ? INDICATOR_W : 0, {
       duration: isActive ? 200 : 150,
       easing: isActive ? EASE_OUT : EASE_IN,
     })
+    lift.value = withTiming(isActive ? 1 : 0, {
+      duration: 220,
+      easing: EASE_OUT,
+    })
   }, [isActive])
 
   const indicatorStyle = useAnimatedStyle(() => ({ width: indicatorW.value }))
   const pressStyle = useAnimatedStyle(() => ({ opacity: pressOpacity.value }))
+  const liftStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: -4 * lift.value },
+      { scale: 1 + lift.value * 0.08 },
+    ],
+  }))
 
   return (
     <Pressable
@@ -64,11 +72,11 @@ function TabItem({
       accessibilityState={{ selected: isActive }}
     >
       {/* Active indicator line at top */}
-      <Animated.View style={[s.indicator, indicatorStyle]} />
+      <Animated.View style={[s.indicator, { backgroundColor: palette.tabActive }, indicatorStyle]} />
 
-      <Animated.View style={[s.tabInner, pressStyle]}>
+      <Animated.View style={[s.tabInner, pressStyle, liftStyle]}>
         {icon}
-        <Text style={[s.label, isActive && s.labelActive]} numberOfLines={1}>
+        <Text style={[s.label, { color: palette.tabInactive }, isActive && { color: palette.tabActive, fontWeight: '600' }]} numberOfLines={1}>
           {label}
         </Text>
       </Animated.View>
@@ -80,6 +88,7 @@ function TabItem({
 
 export default function TabBar({ state, navigation, descriptors }: BottomTabBarProps) {
   const insets = useSafeAreaInsets()
+  const { palette } = useTheme()
 
   function handlePress(name: string, key: string, i: number) {
     if (state.index === i) return
@@ -96,7 +105,7 @@ export default function TabBar({ state, navigation, descriptors }: BottomTabBarP
           ? options.tabBarLabel
           : (options.title ?? route.name)
         const icon = options.tabBarIcon?.({
-          color: isActive ? TAB_ACTIVE : TAB_INACTIVE,
+          color: isActive ? palette.tabActive : palette.tabInactive,
           size: ICON_SIZE,
           focused: isActive,
         })
@@ -118,7 +127,7 @@ export default function TabBar({ state, navigation, descriptors }: BottomTabBarP
     return (
       <View style={s.wrapper}>
         <BlurView intensity={30} tint="dark" style={StyleSheet.absoluteFill} />
-        <View style={s.overlay} />
+        <View style={[s.overlay, { backgroundColor: palette.bg + 'B8' }]} />
         {tabs}
         {insets.bottom > 0 && (
           <View style={{ height: insets.bottom, backgroundColor: 'transparent' }} />
@@ -128,10 +137,10 @@ export default function TabBar({ state, navigation, descriptors }: BottomTabBarP
   }
 
   return (
-    <View style={[s.wrapper, s.wrapperAndroid]}>
+    <View style={[s.wrapper, s.wrapperAndroid, { backgroundColor: palette.bg }]}>
       {tabs}
       {insets.bottom > 0 && (
-        <View style={{ height: insets.bottom, backgroundColor: BG }} />
+        <View style={{ height: insets.bottom, backgroundColor: palette.bg }} />
       )}
     </View>
   )
@@ -151,10 +160,9 @@ const s = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: 'rgba(255,255,255,0.08)',
   },
-  wrapperAndroid: { backgroundColor: BG },
+  wrapperAndroid: {},
   overlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: `${BG}B8`, // BG at ~72% opacity
   },
   bar: {
     flexDirection: 'row', height: TAB_HEIGHT, alignItems: 'stretch',
@@ -164,16 +172,12 @@ const s = StyleSheet.create({
   },
   indicator: {
     height: 3, borderRadius: 2,
-    backgroundColor: TAB_ACTIVE,
     marginBottom: 6,
   },
   tabInner: {
     alignItems: 'center', justifyContent: 'center', gap: 5,
   },
   label: {
-    fontSize: 10.5, color: TAB_INACTIVE, textAlign: 'center', fontWeight: '500',
-  },
-  labelActive: {
-    color: TAB_ACTIVE, fontWeight: '600',
+    fontSize: 10.5, textAlign: 'center', fontWeight: '500',
   },
 })

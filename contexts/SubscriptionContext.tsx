@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
+import React, { createContext, useContext, useEffect, useState } from 'react'
 import Purchases from 'react-native-purchases'
 import {
   isRCPremium,
@@ -44,10 +44,6 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
   const [isLoading, setIsLoading]     = useState(true)
   const [offerings, setOfferings]     = useState<PurchasesOfferings | null>(null)
   const [customerInfo, setCustomerInfo] = useState<CustomerInfo | null>(null)
-
-  // Keep a ref so the RC listener callback always has the latest isPremium value.
-  const isPremiumRef = useRef(false)
-  isPremiumRef.current = isPremium
 
   async function loadStatus() {
     const ci = await fetchCustomerInfo()

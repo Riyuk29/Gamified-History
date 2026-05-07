@@ -7,7 +7,11 @@ import Animated, {
 import { useEffect } from 'react'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from './Text'
-import { SURFACE, BORDER, TEXT_PRIMARY, TEXT_SECONDARY, ERROR } from '@/lib/theme'
+import { SURFACE2, BORDER, ERROR } from '@/lib/theme'
+
+const SURFACE = SURFACE2
+const TEXT_PRIMARY = '#2a231d'
+const TEXT_SECONDARY = '#5a4d41'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 

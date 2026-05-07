@@ -11,8 +11,9 @@ import Animated, {
 import { Ionicons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '@/components/ui/Text'
-import { useNetworkStatus } from '@/lib/useNetworkStatus'
-import { SUCCESS } from '@/lib/theme'
+import { useNetworkStatus } from '@/hooks/useNetworkStatus'
+import { useTheme } from '@/contexts/ThemeContext'
+import { withAlpha } from '@/lib/theme'
 
 const BANNER_HEIGHT = 52
 
@@ -26,6 +27,7 @@ const BANNER_HEIGHT = 52
 export default function OfflineBanner() {
   const insets   = useSafeAreaInsets()
   const isOnline = useNetworkStatus()
+  const { palette, success } = useTheme()
 
   const wasOffline        = useRef(false)
   const showingBackOnline = useRef(false)
@@ -81,23 +83,23 @@ export default function OfflineBanner() {
   const totalHeight = BANNER_HEIGHT + insets.top
 
   return (
-    <Animated.View style={[s.banner, { height: totalHeight, paddingTop: insets.top }, bannerStyle]}>
+    <Animated.View style={[s.banner, { height: totalHeight, paddingTop: insets.top, backgroundColor: palette.bg, borderBottomColor: palette.border }, bannerStyle]}>
       <View style={s.content}>
         {/* Offline state */}
         <Animated.View style={[s.row, offlineRowStyle]}>
           <Animated.View style={iconStyle}>
-            <Ionicons name="wifi-outline" size={16} color="rgba(255,255,255,0.55)" />
+            <Ionicons name="wifi-outline" size={16} color={palette.textTertiary} />
           </Animated.View>
           <View style={s.textWrap}>
-            <Text style={s.title}>No internet connection</Text>
-            <Text style={s.sub}>Check your connection and try again.</Text>
+            <Text style={[s.title, { color: palette.textPrimary }]}>No internet connection</Text>
+            <Text style={[s.sub, { color: palette.textTertiary }]}>Check your connection and try again.</Text>
           </View>
         </Animated.View>
 
         {/* Back online state */}
         <Animated.View style={backOnlineStyle}>
-          <Ionicons name="checkmark-circle" size={16} color={SUCCESS} />
-          <Text style={[s.title, { color: SUCCESS }]}>You're back online</Text>
+          <Ionicons name="checkmark-circle" size={16} color={success} />
+          <Text style={[s.title, { color: success }]}>You're back online</Text>
         </Animated.View>
       </View>
     </Animated.View>
@@ -107,9 +109,7 @@ export default function OfflineBanner() {
 const s = StyleSheet.create({
   banner: {
     position: 'absolute', top: 0, left: 0, right: 0,
-    backgroundColor: 'rgba(14,14,14,0.97)',
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(255,255,255,0.08)',
     zIndex: 9999,
     justifyContent: 'flex-end',
     paddingBottom: 2,
@@ -123,6 +123,6 @@ const s = StyleSheet.create({
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   textWrap: { flex: 1, gap: 1 },
-  title: { color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '600', letterSpacing: 0.1 },
-  sub:   { color: 'rgba(255,255,255,0.35)', fontSize: 11, lineHeight: 15 },
+  title: { fontSize: 13, fontWeight: '600', letterSpacing: 0.1 },
+  sub:   { fontSize: 11, lineHeight: 15 },
 })

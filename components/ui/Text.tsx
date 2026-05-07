@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { Text as RNText, StyleSheet, type TextProps } from 'react-native'
 import { weightToFamily } from '@/lib/typography'
 
@@ -13,17 +14,25 @@ import { weightToFamily } from '@/lib/typography'
  * system font. This component strips fontWeight and applies the equivalent
  * fontFamily instead, which fixes the issue.
  *
+ * Also supports italic: if fontStyle is 'italic', maps to the correct italic
+ * variant of Cormorant Garamond where available.
+ *
  * Usage: import { Text } from '@/components/ui/Text' — then use exactly like
  * React Native's built-in Text. All fontWeight values work as expected.
  */
 export function Text({ style, ...props }: TextProps) {
-  const flat = StyleSheet.flatten(style) ?? {}
-  const { fontWeight, fontFamily: explicitFamily, ...restFlat } = flat
-  const fontFamily = explicitFamily ?? weightToFamily(fontWeight)
+  const derived = useMemo(() => {
+    const flat = StyleSheet.flatten(style) ?? {}
+    const { fontWeight, fontStyle, fontFamily: explicitFamily, ...restFlat } = flat
+    const isItalic = fontStyle === 'italic'
+    const fontFamily = explicitFamily ?? weightToFamily(fontWeight, isItalic)
+    // Strip fontStyle so Android doesn't try to apply it on top of the custom font
+    return { restFlat, fontFamily }
+  }, [style])
 
   return (
     <RNText
-      style={[restFlat, { fontFamily, includeFontPadding: false }]}
+      style={[derived.restFlat, { fontFamily: derived.fontFamily, includeFontPadding: false }]}
       {...props}
     />
   )

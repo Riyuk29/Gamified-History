@@ -1,7 +1,11 @@
 import { Pressable, StyleSheet, ViewStyle } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { Text } from '@/components/ui/Text'
-import { BORDER, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY } from '@/lib/theme'
+import { BORDER } from '@/lib/theme'
+
+const TEXT_PRIMARY   = '#2a231d'
+const TEXT_SECONDARY = '#5a4d41'
+const TEXT_TERTIARY  = '#a93b3b'
 
 interface SettingsRowProps {
     icon: string

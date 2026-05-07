@@ -1,7 +1,10 @@
 import { View, TextInput, TextInputProps, StyleSheet } from 'react-native'
 import { Text } from '@/components/ui/Text'
-import { BORDER, ERROR, TEXT_PRIMARY, TEXT_TERTIARY } from '@/lib/theme'
-import { Fonts } from '@/lib/typography'
+import { BORDER, ERROR } from '@/lib/theme'
+
+const TEXT_PRIMARY  = '#2a231d'
+const TEXT_TERTIARY = '#a93b3b'
+const FONT_REGULAR  = 'CormorantGaramond_400Regular'
 
 interface TextInputFieldProps extends TextInputProps {
     label?: string
@@ -40,7 +43,7 @@ const s = StyleSheet.create({
         paddingHorizontal: 14,
         color: TEXT_PRIMARY,
         fontSize: 14.5,
-        fontFamily: Fonts.regular,
+        fontFamily: FONT_REGULAR,
     },
     inputError: {
         borderColor: `${ERROR}66`,

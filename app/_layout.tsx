@@ -1,55 +1,77 @@
 import React, { useEffect, useState } from 'react'
-import { View, StyleSheet, Platform, DeviceEventEmitter } from 'react-native'
-import { Stack, useNavigationContainerRef, usePathname } from 'expo-router'
+import { View, StyleSheet, Platform } from 'react-native'
+import { Stack, useNavigationContainerRef } from 'expo-router'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from '@/lib/queryClient'
-import * as Sentry from '@sentry/react-native'
-
-const routingInstrumentation = Sentry.reactNavigationIntegration()
-
-Sentry.init({
-  dsn: process.env.EXPO_PUBLIC_SENTRY_DSN ?? '',
-  environment: __DEV__ ? 'development' : 'production',
-  enabled: !__DEV__ && !!process.env.EXPO_PUBLIC_SENTRY_DSN,
-  integrations: [routingInstrumentation],
-  tracesSampleRate: 0,
-})
 
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { StatusBar } from 'expo-status-bar'
 import { useFonts } from 'expo-font'
-import {
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
-  Inter_800ExtraBold,
-} from '@expo-google-fonts/inter'
-import { ThemeProvider, DarkTheme } from '@react-navigation/native'
-import { PostHogProvider } from 'posthog-react-native'
-import { I18nextProvider } from 'react-i18next'
+import Animated, { useSharedValue, useAnimatedStyle, withRepeat, withTiming, Easing } from 'react-native-reanimated'
 
-import { supabase, isSupabaseEnabled } from '@/lib/supabase'
-import { posthog, isPostHogEnabled, identify, resetIdentity, track } from '@/lib/analytics'
-import { configureRevenueCat, loginRevenueCat, logoutRevenueCat } from '@/lib/purchases'
-import { SubscriptionProvider } from '@/contexts/SubscriptionContext'
+import {
+  Cinzel_400Regular,
+  Cinzel_600SemiBold,
+  Cinzel_700Bold,
+  Cinzel_900Black,
+} from '@expo-google-fonts/cinzel'
+
+import {
+  CinzelDecorative_400Regular,
+  CinzelDecorative_700Bold,
+  CinzelDecorative_900Black,
+} from '@expo-google-fonts/cinzel-decorative'
+
+import {
+  CormorantGaramond_300Light,
+  CormorantGaramond_300Light_Italic,
+  CormorantGaramond_400Regular,
+  CormorantGaramond_400Regular_Italic,
+  CormorantGaramond_600SemiBold,
+  CormorantGaramond_600SemiBold_Italic,
+  CormorantGaramond_700Bold,
+  CormorantGaramond_700Bold_Italic,
+} from '@expo-google-fonts/cormorant-garamond'
+
+import { ThemeProvider } from '@/contexts/ThemeContext'
+import { GameProvider, useGame } from '@/contexts/GameContext'
 import { ToastProvider } from '@/contexts/ToastContext'
-import i18n, { initI18n } from '@/lib/i18n'
+import { useTheme } from '@/contexts/ThemeContext'
 import OfflineBanner from '@/components/OfflineBanner'
 import OfflineOverlay from '@/components/OfflineOverlay'
 import { Text } from '@/components/ui/Text'
-import { BG } from '@/lib/theme'
 
-// ─── Error boundary ───────────────────────────────────────────────────────────
-// React requires a class component to catch render errors — hooks cannot do this.
+// ─── Branded splash ───────────────────────────────────────────────────────────
+function SplashScreen() {
+  const pulse = useSharedValue(1)
+  useEffect(() => {
+    pulse.value = withRepeat(withTiming(0.4, { duration: 1000, easing: Easing.inOut(Easing.ease) }), -1, true)
+  }, [])
+  const glowStyle = useAnimatedStyle(() => ({ opacity: pulse.value }))
+
+  return (
+    <View style={splash.screen}>
+      <Animated.View style={[splash.glow, glowStyle]} />
+      <Text style={splash.title}>AETERNA</Text>
+      <Text style={splash.sub}>Loading the Archives…</Text>
+    </View>
+  )
+}
+
+const splash = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#1a120a', alignItems: 'center', justifyContent: 'center', gap: 16 },
+  glow: { position: 'absolute', width: 260, height: 260, borderRadius: 130, backgroundColor: 'rgba(201,150,42,0.18)' },
+  title: { fontSize: 48, fontFamily: 'Cinzel_900Black', color: '#f4ecd8', letterSpacing: 4 },
+  sub: { fontSize: 16, fontFamily: 'CormorantGaramond_400Regular_Italic', color: '#c9b99a', letterSpacing: 1 },
+})
 
 function ErrorFallback() {
   return (
     <View style={eb.container}>
-      <Text style={eb.title}>Something went wrong</Text>
-      <Text style={eb.subtitle}>Please close and reopen the app.</Text>
+      <Text style={eb.title}>System Archival Error</Text>
+      <Text style={eb.subtitle}>The timeline has fractured. Please recalibrate the neural engine (Restart App).</Text>
     </View>
   )
 }
@@ -59,16 +81,10 @@ class ErrorBoundary extends React.Component<
   { hasError: boolean }
 > {
   state = { hasError: false }
-
-  static getDerivedStateFromError() {
-    return { hasError: true }
-  }
-
+  static getDerivedStateFromError() { return { hasError: true } }
   componentDidCatch(error: Error, info: React.ErrorInfo) {
-    console.error('[ErrorBoundary] Uncaught error:', error, info)
-    Sentry.captureException(error, { extra: { componentStack: info.componentStack } })
+    console.error('[ErrorBoundary]', error, info)
   }
-
   render() {
     if (this.state.hasError) return <ErrorFallback />
     return this.props.children
@@ -76,204 +92,81 @@ class ErrorBoundary extends React.Component<
 }
 
 const eb = StyleSheet.create({
-  container: {
-    flex: 1, backgroundColor: BG,
-    alignItems: 'center', justifyContent: 'center', padding: 32,
-  },
-  title: { color: '#fff', fontSize: 18, fontWeight: '700', marginBottom: 10, textAlign: 'center' },
-  subtitle: { color: 'rgba(255,255,255,0.4)', fontSize: 14, textAlign: 'center', lineHeight: 22 },
+  container: { flex: 1, backgroundColor: '#070503', alignItems: 'center', justifyContent: 'center', padding: 32 },
+  title: { color: '#c9962a', fontSize: 24, fontWeight: '700', marginBottom: 10, textAlign: 'center', fontFamily: 'Cinzel_700Bold' },
+  subtitle: { color: '#a08860', fontSize: 16, textAlign: 'center', lineHeight: 24, fontFamily: 'CormorantGaramond_400Regular' },
 })
 
-// ─── Theme ────────────────────────────────────────────────────────────────────
+function RootLayoutInner() {
+  const { palette, isDark } = useTheme()
+  const { isLoading } = useGame()
 
-const customDarkTheme = {
-  ...DarkTheme,
-  colors: { ...DarkTheme.colors, background: BG },
+  if (isLoading) return <SplashScreen />
+
+  return (
+    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          animation: 'fade',
+          contentStyle: { backgroundColor: palette.bg },
+        }}
+      >
+        <Stack.Screen name="index" />
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="lesson/[id]" />
+        <Stack.Screen name="quiz/[id]" />
+        <Stack.Screen name="daily-challenge/[id]" />
+        <Stack.Screen name="settings" />
+      </Stack>
+      <OfflineBanner />
+      <OfflineOverlay />
+      <StatusBar style="light" translucent={Platform.OS === 'android'} backgroundColor={Platform.OS === 'android' ? palette.bg : undefined} />
+    </View>
+  )
 }
-
-// ─── Conditional PostHog provider ─────────────────────────────────────────────
-// PostHogProvider requires a valid client instance. When the API key is missing
-// we skip the provider entirely so no errors are thrown.
-
-function MaybePostHogProvider({ children }: { children: React.ReactNode }) {
-  if (isPostHogEnabled && posthog) {
-    return <PostHogProvider client={posthog}>{children}</PostHogProvider>
-  }
-  return <>{children}</>
-}
-
-// ─── Screen tracking ─────────────────────────────────────────────────────────
-// Rendered inside the navigator so usePathname has routing context.
-
-function ScreenTracker() {
-  const pathname = usePathname()
-  useEffect(() => {
-    track('screen_viewed', { screen: pathname })
-  }, [pathname])
-  return null
-}
-
-// ─── Root layout ──────────────────────────────────────────────────────────────
 
 function RootLayout() {
   const navigationRef = useNavigationContainerRef()
   const [fontsLoaded] = useFonts({
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
-    Inter_800ExtraBold,
+    Cinzel_400Regular,
+    Cinzel_600SemiBold,
+    Cinzel_700Bold,
+    Cinzel_900Black,
+    CinzelDecorative_400Regular,
+    CinzelDecorative_700Bold,
+    CinzelDecorative_900Black,
+    CormorantGaramond_300Light,
+    CormorantGaramond_300Light_Italic,
+    CormorantGaramond_400Regular,
+    CormorantGaramond_400Regular_Italic,
+    CormorantGaramond_600SemiBold,
+    CormorantGaramond_600SemiBold_Italic,
+    CormorantGaramond_700Bold,
+    CormorantGaramond_700Bold_Italic,
   })
 
-  // null = still checking; true/false = auth state known
-  const [isAuthed, setIsAuthed] = useState<boolean | null>(null)
-  // null = loading; false = not completed; true = completed
-  const [onboardingCompleted, setOnboardingCompleted] = useState<boolean | null>(null)
-  const [i18nReady, setI18nReady] = useState(false)
-
-  useEffect(() => {
-    initI18n().then(() => setI18nReady(true))
-  }, [])
-
-  useEffect(() => {
-    if (navigationRef.current) {
-      routingInstrumentation.registerNavigationContainer(navigationRef)
-    }
-  }, [navigationRef])
-
-  useEffect(() => {
-    // Configure RevenueCat once at startup, before any user is known
-    configureRevenueCat()
-
-    if (!isSupabaseEnabled) {
-      // No credentials — stay on landing page, no errors thrown
-      setIsAuthed(false)
-      return
-    }
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setIsAuthed(!!session)
-      if (session?.user) {
-        setOnboardingCompleted(session.user.user_metadata?.onboarding_completed === true)
-        loginRevenueCat(session.user.id)
-        identify(
-          session.user.id,
-          session.user.email ? { email: session.user.email } : undefined
-        )
-      } else {
-        setOnboardingCompleted(null)
-      }
-    }).catch(() => {
-      console.warn('[Auth] Could not reach Supabase — defaulting to signed-out state.')
-      setIsAuthed(false)
-    })
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_IN' && session?.user) {
-        setIsAuthed(true)
-        setOnboardingCompleted(session.user.user_metadata?.onboarding_completed === true)
-        loginRevenueCat(session.user.id)
-        identify(
-          session.user.id,
-          session.user.email ? { email: session.user.email } : undefined
-        )
-      }
-      if (event === 'SIGNED_OUT') {
-        setIsAuthed(false)
-        setOnboardingCompleted(null)
-        logoutRevenueCat()
-        resetIdentity()
-      }
-      if (event === 'USER_UPDATED' && session?.user) {
-        setOnboardingCompleted(session.user.user_metadata?.onboarding_completed === true)
-      }
-      if (event === 'TOKEN_REFRESHED' && session?.user) {
-        setOnboardingCompleted(session.user.user_metadata?.onboarding_completed === true)
-      }
-    })
-
-    return () => subscription.unsubscribe()
-  }, [])
-
-  useEffect(() => {
-    if (!__DEV__) return
-    const sub = DeviceEventEmitter.addListener('__dev_skip_auth__', () => {
-      setIsAuthed(true)
-      setOnboardingCompleted(true)
-    })
-    return () => sub.remove()
-  }, [])
-
-  // Show blank dark screen while session + i18n checks complete.
-  // This prevents a flash of wrong content on launch.
-  if (!fontsLoaded || isAuthed === null || !i18nReady || (isAuthed === true && onboardingCompleted === null)) {
-    return <View style={{ flex: 1, backgroundColor: BG }} />
-  }
+  if (!fontsLoaded) return <SplashScreen />
 
   return (
     <ErrorBoundary>
-      <I18nextProvider i18n={i18n}>
-        <MaybePostHogProvider>
-          <QueryClientProvider client={queryClient}>
-          <SubscriptionProvider>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          <GameProvider>
             <ToastProvider>
-            <SafeAreaProvider>
-              <GestureHandlerRootView style={{ flex: 1, backgroundColor: BG }}>
+              <SafeAreaProvider>
+              <GestureHandlerRootView style={{ flex: 1 }}>
                 <BottomSheetModalProvider>
-                  <StatusBar
-                    style="light"
-                    translucent={Platform.OS === 'android'}
-                    backgroundColor={Platform.OS === 'android' ? BG : undefined}
-                  />
-                  <ThemeProvider value={customDarkTheme}>
-                    <View style={{ flex: 1, backgroundColor: BG }}>
-                      <Stack ref={navigationRef} screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: BG } }}>
-
-                        {/* ── Unauthenticated screens ──────────────────────────────────
-                        Accessible only when signed out. When isAuthed flips to true,
-                        Stack.Protected removes these and Expo Router auto-redirects to
-                        the first accessible authenticated screen. */}
-                        <Stack.Protected guard={!isAuthed}>
-                          <Stack.Screen name="index" />
-                          <Stack.Screen name="(auth)" />
-                        </Stack.Protected>
-
-                        {/* ── Onboarding screens ───────────────────────────────────────
-                        Shown when signed in but onboarding not yet completed. */}
-                        <Stack.Protected guard={!!isAuthed && onboardingCompleted === false}>
-                          <Stack.Screen name="(onboarding)" />
-                        </Stack.Protected>
-
-                        {/* ── Authenticated screens ────────────────────────────────────
-                        Accessible only when signed in + onboarding done. */}
-                        <Stack.Protected guard={!!isAuthed && onboardingCompleted === true}>
-                          <Stack.Screen name="(tabs)" />
-                          <Stack.Screen name="detail/[id]" />
-                          <Stack.Screen name="settings" />
-                          <Stack.Screen name="support" />
-                        </Stack.Protected>
-
-                        {/* ── Always-public screens — declared LAST so they don't become
-                        the default redirect target when a protected group flips. ── */}
-                        <Stack.Screen name="upgrade" />
-                        <Stack.Screen name="privacy" />
-                        <Stack.Screen name="terms" />
-                      </Stack>
-                      <ScreenTracker />
-                      <OfflineBanner />
-                      <OfflineOverlay />
-                    </View>
-                  </ThemeProvider>
+                  <RootLayoutInner />
                 </BottomSheetModalProvider>
               </GestureHandlerRootView>
-            </SafeAreaProvider>
+              </SafeAreaProvider>
             </ToastProvider>
-          </SubscriptionProvider>
-          </QueryClientProvider>
-        </MaybePostHogProvider>
-      </I18nextProvider>
+          </GameProvider>
+        </ThemeProvider>
+      </QueryClientProvider>
     </ErrorBoundary>
   )
 }
 
-export default Sentry.wrap(RootLayout)
+export default RootLayout

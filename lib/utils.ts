@@ -52,3 +52,16 @@ export function adjustBrightness(hex: string, amount: number): string {
   const b = Math.max(0, Math.min(255, (num & 0xff) + amount))
   return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)
 }
+
+/**
+ * Returns the local background image source for a given era ID.
+ * Used by both lesson/[id].tsx and quiz/[id].tsx to avoid duplication.
+ */
+export function getEraBackground(era: string | undefined) {
+  switch (era) {
+    case 'ancient':     return require('@/assets/images/roman_lesson_bg.png')
+    case 'medieval':    return require('@/assets/images/medieval_lesson_bg.png')
+    case 'renaissance': return require('@/assets/images/renaissance_lesson_bg.png')
+    default:            return require('@/assets/images/main_menu_bg.png')
+  }
+}

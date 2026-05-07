@@ -1,163 +1,150 @@
-import { useState, useEffect } from 'react'
-import { View, ScrollView, StyleSheet, Pressable, Switch } from 'react-native'
-import { router } from 'expo-router'
+import { View, ScrollView, StyleSheet, Pressable, Alert } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Ionicons } from '@expo/vector-icons'
-import AsyncStorage from '@react-native-async-storage/async-storage'
+import { router, Stack } from 'expo-router'
+import Animated, { FadeInDown } from 'react-native-reanimated'
 import { Text } from '@/components/ui/Text'
 import { Card } from '@/components/ui/Card'
-import SettingsRow from '@/components/ui/SettingsRow'
-import { BG, BORDER, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY, ACCENT } from '@/lib/theme'
-
-const SETTINGS_KEY = 'app_settings'
-
-async function loadSettings() {
-    try {
-        const raw = await AsyncStorage.getItem(SETTINGS_KEY)
-        return raw ? JSON.parse(raw) : null
-    } catch {
-        return null
-    }
-}
-
-async function saveSettings(settings: { pushEnabled: boolean; weeklyDigest: boolean; compactMode: boolean }) {
-    try {
-        await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
-    } catch { /* non-critical */ }
-}
+import { useTheme } from '@/contexts/ThemeContext'
+import { withAlpha } from '@/lib/theme'
+import { useGame } from '@/contexts/GameContext'
 
 export default function SettingsScreen() {
-    const insets = useSafeAreaInsets()
+  const insets = useSafeAreaInsets()
+  const { state, resetProgress } = useGame()
+  const { palette, accent, isDark, toggleTheme, error } = useTheme()
 
-    const [pushEnabled, setPushEnabled] = useState(true)
-    const [weeklyDigest, setWeeklyDigest] = useState(true)
-    const [compactMode, setCompactMode] = useState(false)
-
-    useEffect(() => {
-        loadSettings().then((saved) => {
-            if (!saved) return
-            if (saved.pushEnabled !== undefined) setPushEnabled(saved.pushEnabled)
-            if (saved.weeklyDigest !== undefined) setWeeklyDigest(saved.weeklyDigest)
-            if (saved.compactMode !== undefined) setCompactMode(saved.compactMode)
-        })
-    }, [])
-
-    function handleToggle(key: 'pushEnabled' | 'weeklyDigest' | 'compactMode', value: boolean) {
-        const next = { pushEnabled, weeklyDigest, compactMode, [key]: value }
-        if (key === 'pushEnabled') setPushEnabled(value)
-        if (key === 'weeklyDigest') setWeeklyDigest(value)
-        if (key === 'compactMode') setCompactMode(value)
-        saveSettings(next)
-    }
-
-    return (
-        <View style={{ flex: 1, backgroundColor: BG }}>
-            <View style={[s.header, { paddingTop: insets.top + 8 }]}>
-                <Pressable onPress={() => router.back()} hitSlop={12}>
-                    <Ionicons name="chevron-back" size={24} color="rgba(255,255,255,0.6)" />
-                </Pressable>
-                <Text style={s.headerTitle}>Settings</Text>
-                <View style={{ width: 24 }} />
-            </View>
-
-            <ScrollView
-                contentContainerStyle={[s.body, { paddingBottom: insets.bottom + 28 }]}
-                showsVerticalScrollIndicator={false}
-            >
-                <Text style={s.sectionTitle}>Preferences</Text>
-                <Card compact style={s.groupCard}>
-                    <SwitchRow
-                        label="Push notifications"
-                        subtitle="Alerts for system and team events"
-                        value={pushEnabled}
-                        onValueChange={(v) => handleToggle('pushEnabled', v)}
-                    />
-                    <SwitchRow
-                        label="Weekly digest"
-                        subtitle="Receive a Monday summary email"
-                        value={weeklyDigest}
-                        onValueChange={(v) => handleToggle('weeklyDigest', v)}
-                    />
-                    <SwitchRow
-                        label="Compact mode"
-                        subtitle="Denser list rows for productivity"
-                        value={compactMode}
-                        onValueChange={(v) => handleToggle('compactMode', v)}
-                        last
-                    />
-                </Card>
-
-                <Text style={s.sectionTitle}>Legal</Text>
-                <Card compact style={s.groupCard}>
-                    <SettingsRow label="Privacy Policy" icon="document-text-outline" onPress={() => router.push('/privacy')} />
-                    <SettingsRow label="Terms of Service" icon="shield-checkmark-outline" onPress={() => router.push('/terms')} last={true} />
-                </Card>
-            </ScrollView>
-        </View>
+  const handleReset = () => {
+    Alert.alert(
+      'Reset Progress',
+      'Are you sure you want to permanently reset all your XP, lessons, streaks, and achievements? This cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Reset', style: 'destructive', onPress: resetProgress },
+      ]
     )
+  }
+
+  return (
+    <View style={{ flex: 1, backgroundColor: palette.bg, paddingTop: insets.top }}>
+      <Stack.Screen options={{ headerShown: false }} />
+
+      <View style={styles.header}>
+        <Pressable onPress={() => router.back()} style={[styles.backBtn, { backgroundColor: palette.surface2 }]}>
+          <Text style={{ color: accent, fontSize: 18, fontWeight: '700' }}>←</Text>
+        </Pressable>
+        <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>System Settings</Text>
+        <View style={{ width: 40 }} />
+      </View>
+
+      <ScrollView
+        contentContainerStyle={[styles.container, { paddingBottom: 40 }]}
+        showsVerticalScrollIndicator={false}
+      >
+        <Animated.View entering={FadeInDown.delay(100).duration(400)}>
+          <Text style={[styles.sectionTitle, { color: palette.textTertiary }]}>SCHOLAR IDENTITY</Text>
+          <Card style={styles.card}>
+            <View style={styles.row}>
+              <Text style={[styles.rowLabel, { color: palette.textPrimary }]}>Total Power</Text>
+              <Text style={[styles.rowValue, { color: palette.textTertiary }]}>{state.xp} XP</Text>
+            </View>
+            <View style={[styles.divider, { backgroundColor: palette.border }]} />
+            <View style={styles.row}>
+              <Text style={[styles.rowLabel, { color: palette.textPrimary }]}>Active Streak</Text>
+              <Text style={[styles.rowValue, { color: palette.textTertiary }]}>{state.streak} days</Text>
+            </View>
+            <View style={[styles.divider, { backgroundColor: palette.border }]} />
+            <View style={styles.row}>
+              <Text style={[styles.rowLabel, { color: palette.textPrimary }]}>Gems</Text>
+              <Text style={[styles.rowValue, { color: palette.textTertiary }]}>{state.gems}</Text>
+            </View>
+          </Card>
+        </Animated.View>
+
+        <Animated.View entering={FadeInDown.delay(150).duration(400)}>
+          <Text style={[styles.sectionTitle, { color: palette.textTertiary }]}>ENGINE CONFIG</Text>
+          <Card style={styles.card}>
+            <View style={styles.row}>
+              <Text style={[styles.rowLabel, { color: palette.textPrimary }]}>Theme</Text>
+              <Pressable
+                onPress={toggleTheme}
+                style={[styles.themeToggle, { backgroundColor: palette.surface2, borderColor: palette.border }]}
+              >
+                <View style={[styles.themeOption, !isDark && { backgroundColor: accent }]}>
+                  <Text style={[styles.themeOptionText, { color: !isDark ? '#000' : palette.textTertiary }]}>Light</Text>
+                </View>
+                <View style={[styles.themeOption, isDark && { backgroundColor: accent }]}>
+                  <Text style={[styles.themeOptionText, { color: isDark ? '#000' : palette.textTertiary }]}>Dark</Text>
+                </View>
+              </Pressable>
+            </View>
+          </Card>
+        </Animated.View>
+
+        <Animated.View entering={FadeInDown.delay(200).duration(400)}>
+          <Text style={[styles.sectionTitle, { color: palette.textTertiary }]}>SYSTEM METADATA</Text>
+          <Card style={styles.card}>
+            <View style={styles.row}>
+              <Text style={[styles.rowLabel, { color: palette.textPrimary }]}>Engine Version</Text>
+              <Text style={[styles.rowValue, { color: palette.textTertiary }]}>Aeterna 2.0.0</Text>
+            </View>
+            <View style={[styles.divider, { backgroundColor: palette.border }]} />
+            <View style={styles.row}>
+              <Text style={[styles.rowLabel, { color: palette.textPrimary }]}>Cloud Sync</Text>
+              <Text style={[styles.rowValue, { color: '#a08860' }]}>Offline</Text>
+            </View>
+          </Card>
+        </Animated.View>
+
+        <Animated.View entering={FadeInDown.delay(300).duration(400)}>
+          <Text style={[styles.sectionTitle, { color: palette.textTertiary }]}>ARCHIVE MANAGEMENT</Text>
+          <View style={{ gap: 12 }}>
+            <Pressable onPress={handleReset} style={({ pressed }) => [pressed && { opacity: 0.8 }]}>
+              <Card style={[styles.dangerCard, { borderColor: withAlpha(error, 0.3), backgroundColor: withAlpha(error, 0.05) }]}>
+                <Text style={[styles.dangerText, { color: error }]}>Reset Progress</Text>
+                <Text style={[styles.dangerSub, { color: palette.textTertiary }]}>Permanently wipe all progress and stats</Text>
+              </Card>
+            </Pressable>
+          </View>
+        </Animated.View>
+      </ScrollView>
+    </View>
+  )
 }
 
-function SwitchRow({
-    label,
-    subtitle,
-    value,
-    onValueChange,
-    last,
-}: {
-    label: string
-    subtitle: string
-    value: boolean
-    onValueChange: (next: boolean) => void
-    last?: boolean
-}) {
-    return (
-        <View style={[s.row, !last && s.rowDivider]}>
-            <View style={{ flex: 1 }}>
-                <Text style={s.rowLabel}>{label}</Text>
-                <Text style={s.rowSub}>{subtitle}</Text>
-            </View>
-            <Switch
-                value={value}
-                onValueChange={onValueChange}
-                trackColor={{ false: 'rgba(255,255,255,0.2)', true: `${ACCENT}66` }}
-                thumbColor={value ? ACCENT : '#f4f4f5'}
-            />
-        </View>
-    )
-}
-
-const s = StyleSheet.create({
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 16,
-        paddingBottom: 12,
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: 'rgba(255,255,255,0.08)',
-    },
-    headerTitle: { color: TEXT_PRIMARY, fontSize: 17, fontWeight: '700' },
-    body: { padding: 20, gap: 10 },
-    sectionTitle: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: TEXT_TERTIARY,
-        letterSpacing: 0.8,
-        textTransform: 'uppercase',
-        marginTop: 6,
-    },
-    groupCard: { padding: 0, overflow: 'hidden' },
-    row: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 10,
-        paddingHorizontal: 14,
-        paddingVertical: 12,
-    },
-    rowDivider: {
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: BORDER,
-    },
-    rowLabel: { color: TEXT_PRIMARY, fontSize: 14.5, fontWeight: '600' },
-    rowSub: { color: TEXT_SECONDARY, fontSize: 12, marginTop: 2 },
+const styles = StyleSheet.create({
+  header: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: 20, paddingVertical: 12,
+  },
+  backBtn: {
+    width: 44, height: 44, borderRadius: 22,
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: 'rgba(201,150,42,0.3)',
+  },
+  headerTitle: { fontSize: 16, fontWeight: '800', letterSpacing: 2, textTransform: 'uppercase' },
+  container: { paddingHorizontal: 20, gap: 20 },
+  sectionTitle: {
+    fontSize: 10, fontWeight: '800',
+    letterSpacing: 3, textTransform: 'uppercase', marginTop: 8, marginBottom: 4,
+  },
+  card: { paddingVertical: 4, paddingHorizontal: 0, borderWidth: 1, borderColor: 'rgba(201,150,42,0.15)' },
+  row: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingHorizontal: 16, paddingVertical: 16,
+  },
+  rowLabel: { fontSize: 15, fontWeight: '600' },
+  rowValue: { fontSize: 14, fontWeight: '500' },
+  divider: { height: StyleSheet.hairlineWidth, marginHorizontal: 16 },
+  themeToggle: {
+    flexDirection: 'row', borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, padding: 3,
+  },
+  themeOption: {
+    paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8,
+  },
+  themeOptionText: { fontSize: 12, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase' },
+  dangerCard: {
+    paddingVertical: 16, paddingHorizontal: 16, borderWidth: 1,
+  },
+  dangerText: { fontSize: 15, fontWeight: '700' },
+  dangerSub: { fontSize: 13, marginTop: 4 },
 })

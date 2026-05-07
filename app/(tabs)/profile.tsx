@@ -1,240 +1,232 @@
-import { useState } from 'react'
-import { View, ScrollView, StyleSheet, Pressable } from 'react-native'
-import { router } from 'expo-router'
+import { useMemo } from 'react'
+import { View, ScrollView, StyleSheet, Pressable, Alert, ImageBackground } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Ionicons } from '@expo/vector-icons'
-import { LinearGradient } from 'expo-linear-gradient'
+import { router } from 'expo-router'
+import Animated, { FadeInDown } from 'react-native-reanimated'
+import * as Haptics from 'expo-haptics'
+import { Settings } from 'lucide-react-native'
 import { Text } from '@/components/ui/Text'
-import { Card } from '@/components/ui/Card'
-import { AlertModal } from '@/components/ui/AppModal'
-import SettingsRow from '@/components/ui/SettingsRow'
-import { useSubscription } from '@/contexts/SubscriptionContext'
-import { logoutRevenueCat } from '@/lib/purchases'
-import { supabase } from '@/lib/supabase'
-import { track } from '@/lib/analytics'
-import { adjustBrightness } from '@/lib/utils'
-import {
-    ACCENT,
-    ACCENT_BORDER,
-    BG,
-    TEXT_PRIMARY,
-    TEXT_SECONDARY,
-    TEXT_TERTIARY,
-} from '@/lib/theme'
 import { TAB_BAR_CLEARANCE } from '@/components/TabBar'
-import { demoUser } from '@/lib/mockData'
-import { useProfile } from '@/hooks/useProfile'
+import { useGame } from '@/contexts/GameContext'
+import { useToast } from '@/contexts/ToastContext'
+import { getRank, LESSONS } from '@/lib/historyData'
+import { parchment as P } from '@/lib/theme'
 
 export default function ProfileScreen() {
-    const insets = useSafeAreaInsets()
-    const { isPremium, customerInfo } = useSubscription()
-    const { data: profile } = useProfile()
-    const [signOutModal, setSignOutModal] = useState(false)
-    const [signingOut, setSigningOut] = useState(false)
-    const [errorModal, setErrorModal] = useState<string | null>(null)
+  const insets = useSafeAreaInsets()
+  const { state, getLevel, resetProgress, claimAchievementReward } = useGame()
+  const { showToast } = useToast()
 
-    const expiryMs = customerInfo?.entitlements.active['premium']?.expirationDate
-    const expiryDate = expiryMs
-        ? new Date(expiryMs).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
-        : null
+  const level = getLevel()
+  const rank = getRank(state.xp)
 
-    async function handleSignOut() {
-        setSigningOut(true)
-        try {
-            track('logout')
-            await logoutRevenueCat()
-            const { error } = await supabase.auth.signOut()
-            if (error) throw error
-        } catch (e: any) {
-            setErrorModal(e?.message ?? 'Sign out failed. Please try again.')
-        } finally {
-            setSigningOut(false)
-        }
-    }
+  const totalQuestions = LESSONS.reduce((sum, l) => sum + l.quiz.length, 0)
+  const questionsAnswered = state.completedQuizzes.reduce((sum, id) => {
+    const lesson = LESSONS.find((l) => l.id === id)
+    return sum + (lesson?.quiz.length || 0)
+  }, 0)
 
-    return (
-        <ScrollView
-            style={{ flex: 1, backgroundColor: BG }}
-            contentContainerStyle={[s.container, { paddingTop: insets.top + 16, paddingBottom: TAB_BAR_CLEARANCE + 16 }]}
-            showsVerticalScrollIndicator={false}
-        >
-            <Card style={s.heroCard}>
-                <LinearGradient
-                    colors={['rgba(255,255,255,0.12)', 'rgba(255,255,255,0.02)']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={StyleSheet.absoluteFillObject}
-                />
+  const stats = [
+    { label: 'Total XP', value: state.xp.toLocaleString(), icon: '⚡' },
+    { label: 'Level', value: level.level.toString(), icon: '🎯' },
+    { label: 'Streak', value: `${state.streak} days`, icon: '🔥' },
+    { label: 'Gems', value: state.gems.toString(), icon: '💎' },
+    { label: 'Lessons Done', value: state.completedLessons.length.toString(), icon: '📚' },
+    { label: 'Perfect Quizzes', value: state.perfectQuizzes.length.toString(), icon: '⭐' },
+    { label: 'Questions', value: `${questionsAnswered}/${totalQuestions}`, icon: '❓' },
+    { label: 'Daily Challenges', value: state.dailyChallengeCompleted.length.toString(), icon: '🏆' },
+  ]
 
-                <View style={s.avatarWrap}>
-                    <Text style={s.avatarText}>{profile?.initials ?? demoUser.initials}</Text>
-                    {isPremium && (
-                        <View style={s.premiumDot}>
-                            <Ionicons name="sparkles" size={10} color="#fff" />
-                        </View>
-                    )}
-                </View>
+  const achievements = [
+    { id: 'first_steps', title: 'First Steps', desc: 'Complete your first lesson', done: state.completedLessons.length >= 1, icon: '👣' },
+    { id: 'scholar', title: 'Scholar', desc: 'Complete 5 lessons', done: state.completedLessons.length >= 5, icon: '📖' },
+    { id: 'perfect_score', title: 'Perfect Score', desc: 'Get 100% on a quiz', done: state.perfectQuizzes.length >= 1, icon: '💯' },
+    { id: 'streak_master', title: 'Streak Master', desc: 'Maintain a 7-day streak', done: state.streak >= 7, icon: '🔥' },
+    { id: 'history_buff', title: 'History Buff', desc: 'Complete 10 lessons', done: state.completedLessons.length >= 10, icon: '🎓' },
+    { id: 'gem_collector', title: 'Gem Collector', desc: 'Earn 200 gems', done: state.gems >= 200, icon: '💎' },
+    { id: 'daily_warrior', title: 'Daily Warrior', desc: 'Complete 3 daily challenges', done: state.dailyChallengeCompleted.length >= 3, icon: '⚔️' },
+    { id: 'xp_hunter', title: 'XP Hunter', desc: 'Earn 1000 XP', done: state.xp >= 1000, icon: '⚡' },
+  ]
 
-                <Text style={s.name}>{profile?.fullName ?? demoUser.fullName}</Text>
-                <Text style={s.metaText}>{demoUser.role} · {demoUser.teamName}</Text>
-                <Text style={s.metaText}>{profile?.email ?? demoUser.email}</Text>
-            </Card>
-
-            {isPremium ? (
-                <Card style={[s.planCard, { borderColor: ACCENT_BORDER }]}>
-                    <View style={s.planTop}>
-                        <View style={s.planBadge}>
-                            <Ionicons name="sparkles" size={11} color="#fff" />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                            <Text style={s.planTitle}>Premium Active</Text>
-                            <Text style={s.planSub}>{expiryDate ? `Renews ${expiryDate}` : 'Billing cycle active'}</Text>
-                        </View>
-                        <Pressable onPress={() => router.push('/upgrade')} style={s.manageBtn}>
-                            <Text style={s.manageBtnText}>Manage</Text>
-                        </Pressable>
-                    </View>
-                </Card>
-            ) : (
-                <Pressable onPress={() => router.push('/upgrade')} style={s.upgradeCard}>
-                    <LinearGradient
-                        colors={[ACCENT, adjustBrightness(ACCENT, -18)]}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                        style={StyleSheet.absoluteFillObject}
-                    />
-                    <Ionicons name="sparkles" size={15} color="#fff" />
-                    <View style={{ flex: 1 }}>
-                        <Text style={s.upgradeTitle}>Upgrade to Premium</Text>
-                        <Text style={s.upgradeSub}>Advanced controls, faster support, and all modules.</Text>
-                    </View>
-                    <Ionicons name="chevron-forward" size={17} color="rgba(255,255,255,0.8)" />
-                </Pressable>
-            )}
-
-            <Text style={s.sectionTitle}>Account</Text>
-            <Card compact style={s.sectionCard}>
-                <SettingsRow icon="settings-outline" label="Settings" onPress={() => router.push('/settings')} />
-                <SettingsRow icon="help-buoy-outline" label="Support" onPress={() => router.push('/support')} />
-                <SettingsRow icon="document-text-outline" label="Privacy Policy" onPress={() => router.push('/privacy')} />
-                <SettingsRow icon="shield-checkmark-outline" label="Terms of Service" onPress={() => router.push('/terms')} last={true} />
-            </Card>
-
-            <Pressable
-                onPress={() => setSignOutModal(true)}
-                disabled={signingOut}
-                style={({ pressed }) => [s.signOutBtn, (pressed || signingOut) && { opacity: 0.72 }]}
-            >
-                <Ionicons name="log-out-outline" size={17} color="rgba(255,255,255,0.45)" />
-                <Text style={s.signOutText}>{signingOut ? 'Signing out…' : 'Sign out'}</Text>
-            </Pressable>
-
-            <AlertModal
-                visible={signOutModal}
-                title="Sign out"
-                message="You will be signed out of your account."
-                buttons={[
-                    { text: 'Cancel', style: 'cancel', onPress: () => setSignOutModal(false) },
-                    { text: 'Sign out', style: 'destructive', onPress: () => { setSignOutModal(false); handleSignOut() } },
-                ]}
-                onDismiss={() => setSignOutModal(false)}
-            />
-
-            <AlertModal
-                visible={!!errorModal}
-                title="Error"
-                message={errorModal ?? ''}
-                buttons={[{ text: 'OK', onPress: () => setErrorModal(null) }]}
-                onDismiss={() => setErrorModal(null)}
-            />
-        </ScrollView>
+  const handleReset = () => {
+    Alert.alert(
+      'Reset Progress',
+      'Are you sure? This will reset all your XP, lessons, and achievements.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Reset', style: 'destructive', onPress: resetProgress },
+      ]
     )
+  }
+
+  return (
+    <ImageBackground source={require('@/assets/images/main_menu_bg.png')} style={styles.screen} blurRadius={10}>
+      <View style={styles.overlay}>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={[styles.container, { paddingTop: insets.top + 16, paddingBottom: TAB_BAR_CLEARANCE + 16 }]}
+          showsVerticalScrollIndicator={false}
+        >
+          <Animated.View entering={FadeInDown.delay(100).duration(400)}>
+            <View style={styles.profileCard}>
+              <Pressable
+                onPress={() => router.push('/settings')}
+                style={styles.settingsBtn}
+                hitSlop={8}
+              >
+                <Settings size={20} color="P.ink" />
+              </Pressable>
+              
+              <View style={styles.avatarWrap}>
+                <View style={styles.avatarCircle}>
+                  <Text style={{ fontSize: 40 }}>🧭</Text>
+                </View>
+              </View>
+              
+              <Text style={styles.profileName}>History Scholar</Text>
+              <Text style={styles.profileRank}>{rank.name}</Text>
+              
+              <View style={styles.levelRow}>
+                <View style={styles.levelBadge}>
+                  <Text style={styles.levelText}>Lv. {level.level}</Text>
+                </View>
+                <View style={styles.xpInfo}>
+                  <View style={styles.progressBarBg}>
+                    <View style={[styles.progressBarFill, { width: `${Math.min((level.currentXp / level.xpToNext) * 100, 100)}%` }]} />
+                  </View>
+                  <Text style={styles.xpLabel}>{level.currentXp} / {level.xpToNext} XP</Text>
+                </View>
+              </View>
+            </View>
+          </Animated.View>
+
+          <Animated.View entering={FadeInDown.delay(200).duration(400)}>
+            <Text style={styles.sectionTitle}>SCHOLAR'S LOG</Text>
+            <View style={styles.statsGrid}>
+              {stats.map((stat) => (
+                <View key={stat.label} style={styles.statCard}>
+                  <Text style={styles.statIcon}>{stat.icon}</Text>
+                  <Text style={styles.statValue}>{stat.value}</Text>
+                  <Text style={styles.statLabel}>{stat.label}</Text>
+                </View>
+              ))}
+            </View>
+          </Animated.View>
+
+          <Animated.View entering={FadeInDown.delay(300).duration(400)}>
+            <Text style={[styles.sectionTitle, { marginTop: 24 }]}>ROYAL DECORATIONS</Text>
+            {achievements.map((ach, index) => (
+              <Animated.View key={ach.title} entering={FadeInDown.delay(400 + index * 60).duration(300)}>
+                <View style={[styles.achCard, !ach.done && styles.achCardLocked]}>
+                  <View style={styles.achRow}>
+                    <View style={[styles.achIconWrap, !ach.done && { opacity: 0.3 }]}>
+                      <Text style={{ fontSize: 24 }}>{ach.icon}</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.achTitle, !ach.done && styles.achTitleLocked]}>{ach.title}</Text>
+                      <Text style={styles.achDesc}>{ach.desc}</Text>
+                    </View>
+                    {ach.done && !state.rewardedAchievements.includes(ach.id) && (
+                      <Pressable
+                        onPress={() => {
+                          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+                          claimAchievementReward(ach.id)
+                          showToast('+25 gems claimed!', 'success')
+                        }}
+                        style={({ pressed }) => [styles.claimBtn, pressed && { opacity: 0.7 }]}
+                      >
+                        <Text style={styles.claimBtnText}>Claim +25 💎</Text>
+                      </Pressable>
+                    )}
+                    {ach.done && state.rewardedAchievements.includes(ach.id) && (
+                      <View style={styles.achBadge}>
+                        <Text style={styles.achBadgeText}>✓</Text>
+                      </View>
+                    )}
+                  </View>
+                </View>
+              </Animated.View>
+            ))}
+          </Animated.View>
+
+          <Animated.View entering={FadeInDown.delay(500).duration(400)}>
+            <Pressable onPress={handleReset} style={({ pressed }) => [pressed && { opacity: 0.7 }]}>
+              <View style={styles.resetCard}>
+                <Text style={styles.resetText}>Erase Archives (Reset Progress)</Text>
+              </View>
+            </Pressable>
+          </Animated.View>
+        </ScrollView>
+      </View>
+    </ImageBackground>
+  )
 }
 
-
-const s = StyleSheet.create({
-    container: { paddingHorizontal: 20, gap: 14 },
-    heroCard: {
-        overflow: 'hidden',
-        alignItems: 'center',
-        gap: 5,
-        paddingVertical: 16,
-    },
-    avatarWrap: {
-        width: 72,
-        height: 72,
-        borderRadius: 36,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: 'rgba(255,255,255,0.18)',
-        marginBottom: 4,
-    },
-    avatarText: { fontSize: 24, fontWeight: '800', color: '#fff' },
-    premiumDot: {
-        position: 'absolute',
-        bottom: 0,
-        right: 0,
-        width: 20,
-        height: 20,
-        borderRadius: 999,
-        backgroundColor: ACCENT,
-        borderWidth: 2,
-        borderColor: BG,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    name: { fontSize: 22, fontWeight: '800', color: TEXT_PRIMARY, letterSpacing: -0.4 },
-    metaText: { fontSize: 12.5, color: TEXT_SECONDARY },
-    planCard: {
-        borderWidth: 1,
-        paddingVertical: 12,
-    },
-    planTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    planBadge: {
-        width: 30,
-        height: 30,
-        borderRadius: 9,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: ACCENT,
-    },
-    planTitle: { color: ACCENT, fontSize: 14.5, fontWeight: '700' },
-    planSub: { color: TEXT_SECONDARY, fontSize: 12 },
-    manageBtn: {
-        borderWidth: 1,
-        borderColor: ACCENT_BORDER,
-        borderRadius: 8,
-        paddingHorizontal: 10,
-        paddingVertical: 5,
-    },
-    manageBtnText: { color: ACCENT, fontSize: 12, fontWeight: '600' },
-    upgradeCard: {
-        minHeight: 66,
-        borderRadius: 16,
-        overflow: 'hidden',
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 10,
-        paddingHorizontal: 14,
-    },
-    upgradeTitle: { color: '#fff', fontSize: 14.5, fontWeight: '700' },
-    upgradeSub: { color: 'rgba(255,255,255,0.7)', fontSize: 12, marginTop: 1 },
-    sectionTitle: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: TEXT_TERTIARY,
-        letterSpacing: 0.8,
-        textTransform: 'uppercase',
-        marginTop: 3,
-        marginBottom: -4,
-    },
-    sectionCard: { padding: 0, overflow: 'hidden' },
-    signOutBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 7,
-        paddingVertical: 10,
-    },
-    signOutText: { color: 'rgba(255,255,255,0.45)', fontSize: 14, fontWeight: '500' },
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
+  container: { paddingHorizontal: 20, gap: 14 },
+  
+  profileCard: {
+    backgroundColor: P.bg2, borderRadius: 20, padding: 24, alignItems: 'center', gap: 8,
+    borderWidth: 2, borderColor: P.crimson,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.4, shadowRadius: 8
+  },
+  settingsBtn: {
+    position: 'absolute', top: 16, right: 16,
+    width: 40, height: 40, borderRadius: 20,
+    backgroundColor: 'rgba(42,35,29,0.1)', alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: P.ink
+  },
+  avatarWrap: { marginBottom: 8 },
+  avatarCircle: {
+    width: 80, height: 80, borderRadius: 40, backgroundColor: P.bg,
+    alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: P.ink
+  },
+  profileName: { fontSize: 24, fontWeight: '800', color: P.ink },
+  profileRank: { fontSize: 16, fontWeight: '700', color: P.crimson },
+  
+  levelRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 12, width: '100%', paddingHorizontal: 8 },
+  levelBadge: { backgroundColor: P.crimson, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, borderWidth: 2, borderColor: P.ink },
+  levelText: { fontSize: 16, fontWeight: '800', color: P.bg },
+  xpInfo: { flex: 1, gap: 6 },
+  progressBarBg: { height: 10, borderRadius: 5, backgroundColor: 'rgba(42,35,29,0.1)', borderWidth: 1, borderColor: P.ink, overflow: 'hidden' },
+  progressBarFill: { height: '100%', backgroundColor: P.forest },
+  xpLabel: { fontSize: 14, fontFamily: 'Cinzel_700Bold', color: P.ink },
+  
+  sectionTitle: {
+    fontSize: 16, fontWeight: '800', color: P.bg,
+    letterSpacing: 2, textTransform: 'uppercase', marginTop: 16, marginBottom: 8,
+    textAlign: 'center', textShadowColor: '#000', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 4
+  },
+  
+  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: '4%', justifyContent: 'space-between' },
+  statCard: {
+    width: '48%', backgroundColor: P.bg, padding: 16, marginBottom: 12, borderRadius: 12, borderWidth: 2, borderColor: P.ink,
+    alignItems: 'center', gap: 6,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 2
+  },
+  statIcon: { fontSize: 24 },
+  statValue: { fontSize: 22, fontWeight: '800', color: P.crimson },
+  statLabel: { fontSize: 14, fontWeight: '700', color: P.ink },
+  
+  achCard: { 
+    backgroundColor: P.bg, padding: 16, marginBottom: 12, borderRadius: 12, borderWidth: 2, borderColor: P.ink,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 2
+  },
+  achCardLocked: { backgroundColor: 'rgba(235,216,189,0.8)', borderColor: 'rgba(42,35,29,0.4)' },
+  achRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  achIconWrap: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(42,35,29,0.05)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: P.ink },
+  achTitle: { fontSize: 16, fontWeight: '800', color: P.ink },
+  achTitleLocked: { color: 'rgba(42,35,29,0.5)' },
+  achDesc: { fontSize: 14, fontWeight: '600', color: P.ink, marginTop: 4 },
+  
+  claimBtn: { backgroundColor: P.gold, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: P.ink },
+  claimBtnText: { fontSize: 12, fontWeight: '800', color: P.ink },
+  
+  achBadge: { width: 32, height: 32, borderRadius: 16, backgroundColor: P.forest, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: P.ink },
+  achBadgeText: { fontSize: 16, fontWeight: '800', color: P.bg },
+  
+  resetCard: { backgroundColor: P.crimson, paddingVertical: 16, borderRadius: 12, borderWidth: 2, borderColor: P.ink, alignItems: 'center', marginTop: 16 },
+  resetText: { fontSize: 16, fontWeight: '800', color: P.bg, letterSpacing: 1 },
 })
