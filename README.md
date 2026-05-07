@@ -57,6 +57,4 @@ The app includes 12 lessons across 6 historical eras and 5 world regions.
 - AI logs: `ai-logs/`
 - Screenshots: `screenshots/`
 - Reflection: `REFLECTION.md`
-- Submission checklist: `SUBMISSION_CHECKLIST.md`
 
-The Loom walkthrough and final public GitHub URL should be added in the 8x Engineer submission form.
